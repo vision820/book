@@ -693,7 +693,7 @@ window.pageOnLoad = function () {
                 }
                 confirm(
                     '将按分类分子目录并重命名 <b>' + changed + '</b> 本（共选 ' + items.length + ' 本）。'
-                    + '<br><small class="text-on-surface-variant">会改动 WebDAV 上的文件路径，请确认静读天下能识别子目录后再执行。</small>'
+                    + '<br><small class="text-on-surface-variant">会改动本地书名与 Readest hash 目录里的显示文件名，不影响进度定位。</small>'
                     + '<div style="max-height:240px;overflow:auto;margin-top:10px;text-align:left;">' + lines + '</div>',
                     '整理源文件',
                     function () {

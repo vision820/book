@@ -218,7 +218,7 @@ chmod -R 755 runtime uploads
    | 数据库端口 | MySQL 默认 `3306`；SQLite 忽略 |
    | 数据库账号 / 密码 | MySQL 用第五节账号；SQLite 可留空 |
    | 数据库库名 | MySQL 填 `book`；SQLite 保持默认 |
-   | WebDAV 地址 | 与静读天下 App 一致，如 `https://dav.jianguoyun.com/dav/` |
+   | WebDAV 地址 | 与 Readest 一致，如 `https://dav.jianguoyun.com/dav/` |
    | WebDAV 账号 / 密码 | 与 App 端相同（坚果云用应用密码） |
    | 系统名称 | 随意 |
 
@@ -268,7 +268,7 @@ chmod -R 755 runtime uploads
 
 **WebDAV 同步无数据**
 
-- 静读天下 App 需先成功同步到 WebDAV。
+- Readest 需先完成一次 WebDAV 同步，远端出现 `Readest/` 目录；远端路径建议保持 `/`。
 - WebDAV 凭据必须与 App 端完全一致。
 
 ---

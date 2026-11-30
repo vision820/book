@@ -26,7 +26,7 @@
                             type="text"
                             variant="outlined"
                             required
-                            helper="须与静读天下一致，如 https://dav.jianguoyun.com/dav/"
+                            helper="须与 Readest WebDAV 一致，如 https://dav.jianguoyun.com/dav/；路径填在 Readest 的「远端路径」里"
                     ></mdui-text-field>
                 </div>
 

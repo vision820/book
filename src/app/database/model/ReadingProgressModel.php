@@ -11,7 +11,7 @@ class ReadingProgressModel extends Model
 {
     public string $filename = '';     // 文件名
     public string $raw = '';          // 原始进度字符串
-    public int $timestamp = 0;      // 版本时刻（毫秒）。本地阅读=保存时刻，远端下载=文件 mtime。不是 .po 串里的第一个数字。
+    public int $timestamp = 0;      // 版本时刻（毫秒）。本地阅读=保存时刻，远端下载=config.json 的 updatedAt。
     public int $spineIndex = 0;     // 章节/脊柱索引
     public int $pageIndex = 0;      // 章节分片（静读天下 lastSplitIndex）；短格式里是 PDF 页码
     public int $offset = 0;         // 分片内字符偏移（静读天下 lastPosition）
@@ -19,23 +19,22 @@ class ReadingProgressModel extends Model
     public string $percentText = '0'; // 原始百分比文本(不含%)
 
     /**
-     * .po 星号前的设备号（静读天下 deviceRandomID，本站写自己的 webdav.deviceId）。
-     * 装机时定死，阅读时不改。静读天下发现不是自己的设备号才会采用这段进度。
+     * 写入 Readest config.json 的 writerDeviceId；本机使用 webdav.deviceId。
+     * 装机时定死，阅读时不改。
      */
     public string $deviceId = '';
 
-    /** 静读天下 WebView 滚屏尾缀 |lastWebY。-1 表示原串没有这段。 */
+    /** 旧 .po WebView 滚屏尾缀 |lastWebY。-1 表示没有这段；Readest 不使用。 */
     public int $webY = -1;
 
-    /** full / nohash / short，对应静读天下三种进度串。回写必须用原形态，PDF 不能写成带 # 的长串。 */
+    /** full / nohash / short，保留给旧 Book API 入参；Readest config.json 只用百分比与 locator。 */
     public string $shape = 'full';
 
     /**
-     * 精确定位坐标（XPointer / EPUB CFI），由 KOReader 之类的客户端上报。
+     * 精确定位坐标（XPointer / EPUB CFI）。
      *
-     * 刻意不进 {@see $raw}：raw 是静读天下的 .po 进度串，格式固定为
-     * {设备号}*{章}@{分片}#{字符偏移}:{百分比}%，塞不下也不该塞别的东西。
-     * 这一列只在本站接口内往返，对静读天下完全透明。
+     * 写入 Readest config.json 的 location（CFI）或 xpointer 字段；{@see $raw}
+     * 保存的就是这份 Readest config.json 原文。
      */
     public string $locator = '';
 
@@ -61,7 +60,7 @@ class ReadingProgressModel extends Model
     }
 
     /**
-     * 静读天下 .po（可多形态并存）。始终以原始串写入 {@see $raw}。
+     * 旧静读天下 .po 解析器，仅供一次性迁移使用；Readest 进度请走 ReadestFormat。
      * 星号前是设备号，不是版本时间；版本看文件 mtime，由调用方写入 {@see $timestamp}。
      *
      * 支持形态：

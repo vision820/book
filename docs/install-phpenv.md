@@ -179,7 +179,7 @@ Book 使用 Nova 框架的单入口路由，必须配置重写规则。
    | 数据库端口 | MySQL 填 `3306`；SQLite 忽略 |
    | 数据库账号 / 密码 | MySQL 用第五节账号；SQLite 可留空 |
    | 数据库库名 | MySQL 填 `book`；SQLite 保持默认 |
-   | WebDAV 地址 | 与静读天下 App 完全一致，如 `https://dav.jianguoyun.com/dav/` |
+   | WebDAV 地址 | 与 Readest 完全一致，如 `https://dav.jianguoyun.com/dav/` |
    | WebDAV 账号 | 坚果云填邮箱 |
    | WebDAV 密码 | 坚果云填 **应用密码**（不是登录密码） |
    | 系统名称 | 随意，如「我的书库」 |
@@ -216,7 +216,7 @@ Book 使用 Nova 框架的单入口路由，必须配置重写规则。
 
 **WebDAV 同步后没有书**
 
-- 确认静读天下 App 已成功同步，WebDAV 上存在 `Apps/Books/` 目录。
+- 确认 Readest 已成功同步，WebDAV 上存在 `Readest/` 目录；远端路径建议保持 `/`。
 - 安装向导中的 WebDAV 地址、账号必须与 App 端 **完全一致**。
 
 ---

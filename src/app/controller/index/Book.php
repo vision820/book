@@ -18,6 +18,8 @@ use app\utils\BookManager\BookManager;
 use app\utils\BookManager\CoverManager;
 use app\utils\BookManager\ProgressManager;
 use app\utils\BookOrganizer\Organizer;
+use app\utils\ReadestFormat;
+use app\utils\ReadestLayout;
 use app\utils\meta\MetaHit;
 use nova\framework\core\Context;
 
@@ -268,17 +270,17 @@ class Book extends ApiController
             return Response::asJson(['code' => 400, 'msg' => '参数错误', 'data' => []]);
         }
 
-        // 进度有两个写入方：静读天下写 .po，本站写数据库。
-        // 串里星号前是设备号，不是版本。谁新只看文件 mtime 和库里的 timestamp。
-        // locator 只在数据库里；远端 .po 更新后它已经过期，必须丢掉。
+        // 进度有两个写入方：Readest 写 config.json，本站写数据库。
+        // 谁新以 config.config.updatedAt 为准，文件 mtime 仅作兜底。
         $progressManager = ProgressManager::getInstance();
         $text = $progressManager->getProgressText($filename);
-        $remote = $text !== '' ? ReadingProgressModel::fromString($text) : null;
-        if ($remote !== null && $remote->deviceId === '') {
-            $remote = null;
-        }
+        $payload = ReadestFormat::parseConfig($text);
+        $remote = $payload !== null ? ReadestFormat::progressFromConfig($payload, $filename) : null;
         $local = ReadingProgressDao::getInstance()->getByFilename($filename);
-        $remoteMs = ($remote === null ? 0 : ($progressManager->getProgressMtime($filename) ?? 0)) * 1000;
+        // config.config.updatedAt 是 Readest 的进度时钟；mtime 只有秒精度，仅作兜底。
+        $remoteMs = $remote === null ? 0 : ($remote->timestamp > 0
+            ? $remote->timestamp
+            : ($progressManager->getProgressMtime($filename) ?? 0) * 1000);
 
         if ($remote === null && $local === null) {
             return Response::asJson(['code' => 200, 'msg' => 'success', 'data' => null]);
@@ -335,8 +337,8 @@ class Book extends ApiController
             $percent = '0';
         }
 
-        // 精确定位坐标（XPointer / CFI）。不进 raw 串：那是静读天下的 .po 格式，
-        // 只认 {设备号}*{章}@{分片}#{字符偏移}:{百分比}%，多塞一个字段会让它解析失败。
+        // 精确定位坐标（XPointer / CFI）。会写进 Readest config.json 的
+        // location / xpointer 字段。
         $locator = trim((string)($data["locator"] ?? ''));
         $layout = trim((string)($data['layout'] ?? ''));
 
@@ -366,13 +368,26 @@ class Book extends ApiController
             }
         }
         $progress->locator = $locator;
-        // 写成自己的设备号。沿用静读天下的设备号再改位置，它会当成自己写的而丢掉。
-        $progress->deviceId = ProgressManager::getInstance()->deviceId;
+        $progressManager = ProgressManager::getInstance();
+        $progress->deviceId = $progressManager->deviceId;
         $progress->timestamp = (int)(microtime(true) * 1000);
-        $progress->raw = $progress->toString();
+
+        $book = BookDao::getInstance()->resolveByFilename($filename);
+        $hash = $book !== null && $book->hash !== ''
+            ? $book->hash
+            : ReadestLayout::hashFromFilename($filename);
+        $existing = ReadestFormat::parseConfig($progressManager->getProgressText($filename)) ?? [];
+        $metaHash = $book !== null ? ReadestFormat::bookMetaHash($book) : '';
+        $progress->raw = ReadestFormat::buildConfig(
+            $progress,
+            $hash,
+            $progress->deviceId,
+            $metaHash,
+            $existing
+        );
 
         ReadingProgressDao::getInstance()->insertModel($progress, true);
-        ProgressManager::getInstance()->uploadProgressText($filename, $progress->raw);
+        $progressManager->uploadProgressText($filename, $progress->raw);
 
         // $frac 已是 0–100；$frac >= 99 即阅读进度 ≥ 99%
         if (BookDao::getInstance()->markFinishedByProgress($filename, $frac)) {

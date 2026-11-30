@@ -67,7 +67,7 @@
    | --- | --- |
    | 数据库类型 | **SQLite**（默认，无需另装数据库） |
    | 数据库主机/端口/账号 | 选 SQLite 时忽略 |
-   | WebDAV 地址 / 账号 / 密码 | 与静读天下 App **完全一致** |
+   | WebDAV 地址 / 账号 / 密码 | 与 Readest **完全一致** |
    | 系统名称 | 随意 |
 
 3. 安装成功后记录 `admin` 与初始密码（亦写入 `tinyphp/www/runtime/admin_password.txt`）。
@@ -114,5 +114,5 @@
 
 **WebDAV 同步无书**
 
-- App 端需先同步出 `Apps/Books/`。
+- Readest 端需先同步出 `Readest/`；远端路径建议保持 `/`。
 - 地址、账号、密码与 App 完全一致（坚果云用应用密码）。

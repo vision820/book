@@ -116,7 +116,7 @@ docker compose down
 2. 进入安装向导后：
    - **数据库类型**：选 **SQLite**（保持默认即可）
    - 主机 / 端口 / 账号：选 SQLite 时忽略
-   - **WebDAV**：与静读天下 App 完全一致
+   - **WebDAV**：与 Readest 完全一致
 3. 安装成功后记录 `admin` 与初始密码，登录后立刻改密码。
 
 > `./src` 已挂载进容器。安装写入的 `config.php`、SQLite 库文件、`runtime/` 日志都会落在宿主机 `src/` 下，重建容器不会丢配置。
@@ -147,4 +147,4 @@ mkdir -p src/runtime && chmod -R 755 src/runtime
 
 **WebDAV 同步无书**
 
-静读天下需先同步出 `Apps/Books/`；凭据必须与 App 端完全一致。
+Readest 需先同步出 `Readest/`；凭据和远端路径必须与 Readest 端完全一致。

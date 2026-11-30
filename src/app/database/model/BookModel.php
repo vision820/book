@@ -16,7 +16,11 @@ class BookModel extends Model
 
     // 文件信息
     public string $filename = "";      // 文件名: 巷子里的野猫.epub
-    public string $downloadUrl = "";   // 下载路径: [WebDav]/Apps/Books/巷子里的野猫.epub
+    // Readest 书籍标识：远端 books/<hash>/ 目录名，等于文件 partial MD5。
+    public string $hash = "";
+    // Readest metaHash：library.json / config.json 共用，来自书籍元数据。
+    public string $metaHash = "";
+    public string $downloadUrl = "";   // 下载路径: [WebDav]/Readest/books/<hash>/<书名>.epub
     public string $coverUrl = "";      // 封面图片URL
 
     // 用户数据
@@ -35,10 +39,10 @@ class BookModel extends Model
     // 时间戳
     public int $addTime = 0;          // 添加时间戳(毫秒)
 
-    // 本地最后修改时间(毫秒)。仅本地用于同步 last-write-wins 仲裁，不写入 books.sync。
+    // 本地最后修改时间(毫秒)。仅本地用于同步 last-write-wins 仲裁，不写入 library.json。
     public int $update_at = 0;
 
-    // 是否隐藏(0/1)。按分类整体隐藏/取消隐藏；仅本地使用，不写入 books.sync。
+    // 是否隐藏(0/1)。按分类整体隐藏/取消隐藏；仅本地使用，不写入 library.json。
     public int $hidden = 0;
 
     /**
@@ -69,7 +73,7 @@ class BookModel extends Model
 
     public function getSchemaVersion(): int
     {
-        return 6;
+        return 8;
     }
 
     public function getUpgradeSql(): array
@@ -95,6 +99,14 @@ class BookModel extends Model
             "5_6" => [
                 // 按分类隐藏：书籍级可见性标记，0=显示 1=隐藏
                 "ALTER TABLE {table} ADD COLUMN `hidden` TINYINT(1) NOT NULL DEFAULT 0",
+            ],
+            "6_7" => [
+                // Readest 以 partial MD5 作为书籍目录名；存量记录在首次同步时按需补全
+                "ALTER TABLE {table} ADD COLUMN `hash` VARCHAR(32) NOT NULL DEFAULT ''",
+            ],
+            "7_8" => [
+                // 保留 Readest library.json / config.json 里的 metaHash，避免回写时被重算覆盖
+                "ALTER TABLE {table} ADD COLUMN `metaHash` VARCHAR(32) NOT NULL DEFAULT ''",
             ],
         ];
     }

@@ -7,7 +7,7 @@ namespace app\utils\BookOrganizer;
 use app\database\model\BookModel;
 
 /**
- * 纯函数：根据书籍元数据算出目标相对路径（相对 /Apps/Books）。
+ * 纯函数：根据书籍元数据算出目标本地文件名（Readest 下只影响 hash 目录中的显示名）。
  *
  * 规则：
  * - 有系列：{分类}/{作者} - {系列}：{书名}.{ext}

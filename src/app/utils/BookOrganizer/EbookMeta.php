@@ -17,7 +17,7 @@ class EbookMeta
     private const UNKNOWN_AUTHORS = ['unknown', '未知', 'anonymous'];
 
     /**
-     * @return array{title?:string, author?:string, publisher?:string, description?:string, language?:string, isbn?:string, year?:string}
+     * @return array{title?:string, author?:string, publisher?:string, description?:string, language?:string, identifiers?:string[], isbn?:string, year?:string}
      */
     public static function read(string $bookPath, string $filename = ''): array
     {
@@ -148,14 +148,22 @@ class EbookMeta
             $out['year'] = $m[1];
         }
 
+        $identifiers = [];
         if (preg_match_all('/<dc:identifier[^>]*>(.*?)<\/dc:identifier>/is', $opf, $ids)) {
             foreach ($ids[1] as $id) {
-                $digits = preg_replace('/[^0-9Xx]/', '', self::clean($id));
-                if (preg_match('/^(97[89]\d{10}|\d{9}[\dXx])$/', (string)$digits)) {
+                $clean = self::clean($id);
+                if ($clean === '') {
+                    continue;
+                }
+                $identifiers[] = $clean;
+                $digits = preg_replace('/[^0-9Xx]/', '', $clean);
+                if (!isset($out['isbn']) && preg_match('/^(97[89]\d{10}|\d{9}[\dXx])$/', (string)$digits)) {
                     $out['isbn'] = (string)$digits;
-                    break;
                 }
             }
+        }
+        if ($identifiers !== []) {
+            $out['identifiers'] = $identifiers;
         }
         return $out;
     }

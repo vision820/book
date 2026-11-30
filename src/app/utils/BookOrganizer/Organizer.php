@@ -8,10 +8,7 @@ use app\database\dao\AnnotationDao;
 use app\database\dao\BookDao;
 use app\database\dao\ReadingProgressDao;
 use app\database\model\BookModel;
-use app\utils\BookManager\AnnotationManager;
 use app\utils\BookManager\BookManager;
-use app\utils\BookManager\CoverManager;
-use app\utils\BookManager\ProgressManager;
 use nova\framework\core\Logger;
 use Throwable;
 
@@ -87,17 +84,18 @@ class Organizer
         }
 
         try {
-            if (!$bm->bookExists($from)) {
+            $hash = $bm->hashFor($from);
+            if (!$bm->bookExists($from, $hash)) {
                 return ['ok' => false, 'from' => $from, 'to' => $to, 'skipped' => false, 'msg' => '远端源文件不存在'];
             }
 
-            if ($bm->bookExists($to)) {
+            if ($bm->bookExists($to, $hash)) {
                 $n = 2;
                 $dir = dirname($to);
                 $ext = pathinfo($to, PATHINFO_EXTENSION);
                 $stem = pathinfo($to, PATHINFO_FILENAME);
                 $prefix = ($dir === '.' || $dir === '') ? '' : $dir . '/';
-                while ($bm->bookExists($prefix . $stem . ' (' . $n . ').' . $ext)) {
+                while ($bm->bookExists($prefix . $stem . ' (' . $n . ').' . $ext, $hash)) {
                     $n++;
                     if ($n > 9999) {
                         return ['ok' => false, 'from' => $from, 'to' => $to, 'skipped' => false, 'msg' => '目标冲突无法消解'];
@@ -110,26 +108,9 @@ class Organizer
                 return ['ok' => false, 'from' => $from, 'to' => $to, 'skipped' => false, 'msg' => 'WebDAV MOVE 书文件失败'];
             }
 
-            if ($bm->sidecarKey($from) !== $bm->sidecarKey($to)) {
-                try {
-                    CoverManager::getInstance()->moveCover($from, $to, false);
-                } catch (Throwable $e) {
-                    Logger::warning('[Organizer] moveCover: ' . $e->getMessage());
-                }
-                try {
-                    ProgressManager::getInstance()->moveProgress($from, $to, false);
-                } catch (Throwable $e) {
-                    Logger::warning('[Organizer] moveProgress: ' . $e->getMessage());
-                }
-                try {
-                    AnnotationManager::getInstance()->moveAnnotation($from, $to, false);
-                } catch (Throwable $e) {
-                    Logger::warning('[Organizer] moveAnnotation: ' . $e->getMessage());
-                }
-            }
-
+            // 封面和 config.json 都在同一个 hash 目录，改名不需要移动它们。
             $book->filename = $to;
-            $book->downloadUrl = $bm->downloadUrlFor($to);
+            $book->downloadUrl = $bm->downloadUrlFor($to, $hash);
             $book->update_at = time() * 1000;
             BookDao::getInstance()->updateModel($book);
             ReadingProgressDao::getInstance()->renameFilename($from, $to);

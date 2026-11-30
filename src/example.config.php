@@ -56,7 +56,10 @@ return array(
         'url' => '',
         'username' => '',
         'password' => '',
-        'path' => '/Apps/Books',
+        // Readest「远端路径」：书库在其下创建 Readest/books/<hash>/；留空为根目录
+        'path' => '/',
+        // 旧静读天下书库路径，仅首次迁移用；迁完可留着不动
+        'legacyPath' => '/Apps/Books',
     ),
     // 书库行为（与 AI 服务商配置分离）
     'book' =>

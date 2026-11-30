@@ -1,21 +1,21 @@
 # Book 书籍管理系统
 
-> **基于静读天下 App WebDAV 同步的 Web 端书库管理系统**
+> **基于 Readest WebDAV 文件同步的 Web 端书库管理系统**
 
-一个为 **静读天下（Moon+ Reader）** 用户设计的 PC 端书库管理后台：手机 App 通过 WebDAV 同步书籍和元数据，本系统在 Web 端提供搜索、批量编辑、豆瓣抓取、AI 智能识别、藏书统计、多维阅读统计、在线阅读等能力，并把改动同步回 WebDAV，形成双向闭环。
+一个为 **Readest** 用户设计的 PC 端书库管理后台：Readest 通过 WebDAV 同步书籍和进度，本系统在 Web 端提供浏览、搜索、下载入库、批量编辑、豆瓣抓取、AI 智能识别、藏书统计、多维阅读统计、在线阅读等能力，并把改动写回 Readest 能识别的同一套 WebDAV 文件布局。
 
 ---
 
 ## 使用前必读
 
-本系统**不是独立的书库管理系统**，必须配合静读天下 App + WebDAV 一起使用：
+本系统**不是独立的书库管理系统**，需要配合 Readest + WebDAV 一起使用：
 
-1. 在手机上安装静读天下（Moon+ Reader）
+1. 在手机 / 桌面端安装 Readest
 2. 配置一个可用的 WebDAV 服务（坚果云 / Nextcloud / 群晖 / 本机 rclone 等）
-3. 在静读天下中至少完成一次同步，让 WebDAV 上出现 `Apps/Books/` 目录
-4. 在本系统的安装向导中填入**完全相同**的 WebDAV 凭据
+3. 在 Readest 中配置 WebDAV 同步，远端路径建议保持 `/`
+4. 在本系统的安装向导中填入**完全相同**的 WebDAV 地址和凭据
 
-没有静读天下生成的 WebDAV 数据，本系统是空的。
+Readest 使用固定布局 `<远端路径>/Readest/{library.json,books/<hash>/{书文件,cover.png,config.json}}`；本系统直接读写这套文件，不再依赖静读天下的 `Apps/Books/`、`.Moon+`、`.po`、`.an` 格式。
 
 详细说明见 **[WebDAV 配置说明](docs/webdav.md)**：公开网盘怎么填、Windows / macOS 怎么用 rclone 最小化起一个本地 WebDAV。
 
@@ -23,7 +23,7 @@
 
 ## 功能概览
 
-- **WebDAV 双向同步**：与静读天下共享同一个书库，每小时自动增量同步，也可手动触发
+- **Readest WebDAV 双向同步**：直接读写 `Readest/library.json` 与 `books/<hash>/`，每小时自动增量同步，也可手动触发
 - **元数据管理**：分类、标签、收藏、系列（带编号）、5 星评分、已读状态
 - **AI 智能识别**：接入 OpenRouter / ChatGPT 等 LLM，自动检索豆瓣补全书名、作者、简介、封面、评分、分类、标签
 - **AI 智能分类**：批量让 AI 根据书籍信息自动判断分类和标签
@@ -34,8 +34,8 @@
 - **批量操作**：批量改分类 / 标签 / 系列、批量已读标记、批量删除、批量封面刮削、删除重复
 - **Web 端上传**：拖拽 / 多选，大文件分片，支持 EPUB / MOBI / AZW / AZW3 / PDF / TXT，上传后自动入库并发布到 WebDAV
 - **在线阅读器**（Foliate.js）：支持 EPUB / MOBI / AZW / AZW3 / PDF
-- **阅读进度同步**：与静读天下共享同一份进度文件，双向 last-write-wins 仲裁
-- **笔记与高亮**：同步静读天下 WebDAV 上的 `.an` 注解到 Web 端「笔记与高亮」；亦可由 [KOReader 月读插件](https://github.com/AnkioTomas/moon) 上报（两路互不覆盖）
+- **阅读进度同步**：读写 Readest 的 `config.json`，与客户端按毫秒时间戳做 last-write-wins 仲裁
+- **笔记与高亮**：单向拉取 Readest `config.json` 中的 `booknotes` 到 Web 端「笔记与高亮」；亦可由 [KOReader 月读插件](https://github.com/AnkioTomas/moon) 上报（两路互不覆盖）
 - **个人 Token / Book API**：login 插件的长期 Bearer Token，供 [KOReader 插件（moon）](https://github.com/AnkioTomas/moon) 或其它第三方客户端调用书库接口（不直连 WebDAV）
 - **Web 安装向导**：首次部署通过浏览器填表完成配置，无需手动编辑配置文件
 
@@ -89,7 +89,7 @@
 | 数据库 | **SQLite**（Docker / Windows 绿色包默认）或 **MySQL >= 5.7 / MariaDB >= 10.2**（`utf8mb4`） |
 | Web 服务器 | Nginx 或 Apache（必须支持 URL 重写）；单容器镜像用内置 Workerman，Docker Compose 包为 Nginx + PHP-FPM，Windows 绿色包自带 Nginx |
 | WebDAV | 坚果云 / Nextcloud / 群晖 / 阿里云盘网关，任选其一 |
-| 静读天下 App | Android，支持 WebDAV 同步的版本即可 |
+| Readest | 支持 WebDAV 文件同步的版本（桌面 / 移动端均可） |
 | Docker（可选） | 整站 Docker 部署 |
 
 ---
@@ -316,27 +316,36 @@ server {
 
 ---
 
-## 静读天下侧配置（一次就够）
+## Readest 侧配置（一次就够）
 
 WebDAV 服务怎么选、公开网盘怎么开、本机 Windows / macOS 怎么用 rclone 起服务，见 **[WebDAV 配置说明](docs/webdav.md)**。下面以坚果云为例。
 
-打开静读天下 App → 设置 → 通过 WebDAV 同步：
+在 Readest 的 WebDAV 同步设置中填写：
 
 ```
 服务器地址 : https://dav.jianguoyun.com/dav/    （以坚果云为例）
 用户名     : your_email@example.com
 密码       : 应用密码（不是登录密码）
-同步文件夹 : Apps/Books/                        （保持默认，不要改）
-勾选【同步我的书架】
+远端路径   : /                                  （建议保持根目录）
 ```
 
-在 App 侧执行一次「立即同步」，确认 WebDAV 上出现 `Apps/Books/` 目录后，再回到本系统等待自动同步或手动点击「同步」按钮拉数据。
+在本系统的 **WebDAV 配置** 中填入同样的地址、账号、密码和远端路径。任一端触发同步后，WebDAV 上会出现：
+
+```
+Readest/
+  library.json
+  books/<hash>/<原书名>.<格式>
+  books/<hash>/cover.png
+  books/<hash>/config.json
+```
+
+然后回到本系统等待自动同步或手动点击「同步」按钮拉数据。
 
 ---
 
 ## KOReader 插件与第三方 API
 
-本系统除静读天下 WebDAV 同步外，还提供 **Bearer Token Book API**，给墨水屏 / 第三方客户端用，**不直连 WebDAV**。
+本系统除 Readest WebDAV 同步外，还提供 **Bearer Token Book API**，给墨水屏 / 第三方客户端用，**不直连 WebDAV**。
 
 官方 KOReader 插件仓库：[AnkioTomas/moon](https://github.com/AnkioTomas/moon)（`book.koplugin`）。
 
@@ -383,10 +392,10 @@ Authorization: Bearer <64 位十六进制 Token>
 
 侧栏 **笔记与高亮**（`/index/main/annotations`）聚合注解，来源可以是：
 
-1. **静读天下 WebDAV**：同步任务拉取 `.Moon+/Cache/<书名>.an`（与 `.po` 同目录），解析后以 `device_id=moonreader` 写入；静读天下是权威，本系统不回写 `.an`
+1. **Readest WebDAV**：同步任务读取 `Readest/books/<hash>/config.json` 的 `booknotes`，以 `device_id=readest` 写入；本系统只读，不回写笔记
 2. **KOReader 月读插件**：`POST /index/stats/annotations` 整本快照覆盖（`device_id` 由客户端上报，通常为 `koreader`）
 
-两路按 `device_id` 隔离，互不覆盖。请在静读天下开启注解/高亮的 WebDAV 同步，否则远端没有 `.an` 文件。
+两路按 `device_id` 隔离，互不覆盖。Readest 的笔记需要开启文件同步后才会出现在远端 `config.json` 中。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
@@ -407,19 +416,19 @@ Authorization: Bearer <64 位十六进制 Token>
 ## 典型工作流
 
 ```
-手机静读天下 → 加书 / 改元数据 → 同步到 WebDAV
+Web 端浏览 / 搜索 / 下载入库
                                       │
                                       ▼
                       本系统自动同步（每小时）或手动触发
                                       │
                                       ▼
-              Web 端搜索 / 批量编辑 / AI 识别 / 豆瓣抓取 / 藏书统计 / 多维阅读统计
+              Web 端批量编辑 / AI 识别 / 豆瓣抓取 / 藏书统计 / 多维阅读统计
                                       │
                                       ▼
-                         手机静读天下下次同步拉走更新
+                         Readest 下次同步拉走更新
 
 阅读时长数据另线进入「多维统计」：KOReader 上报，或导入静读天下 `.mrpro`，或 Web 端手动/批量补录。
-笔记与高亮：静读天下同步 `.an` 到 WebDAV 后由本系统拉取；或 KOReader 月读插件直接上报。
+笔记与高亮：从 Readest `config.json` 的 `booknotes` 拉取；或 KOReader 月读插件直接上报。
 ```
 
 ---
@@ -427,8 +436,8 @@ Authorization: Bearer <64 位十六进制 Token>
 ## 故障排查
 
 **同步后没有任何书：**
-- 确认手机端真的成功同步了（WebDAV 上有 `Apps/Books/<书名>.epub`）
-- 用 curl 验证 WebDAV 凭据：`curl -u "user:pass" https://dav.jianguoyun.com/dav/Apps/Books/`
+- 确认 WebDAV 上有 `Readest/library.json` 或 `Readest/books/<hash>/<书名>.<格式>`
+- 用 curl 验证 WebDAV 凭据：`curl -u "user:pass" https://dav.jianguoyun.com/dav/Readest/library.json`
 - 检查 `src/runtime/log/` 下的错误日志
 
 **登录页一直报错：**

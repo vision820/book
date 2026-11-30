@@ -29,10 +29,8 @@ final class BookIngest
         $manager = BookManager::getInstance();
         $model = $dao->getByFileName($filename);
         $isNew = empty($model);
-
-        if (!$manager->uploadBook($path, $filename)) {
-            return ['ok' => false, 'msg' => '后台上传失败'];
-        }
+        // Readest 用文件 partial MD5 作为 hash 目录名，必须在上传前算好。
+        $hash = ReadestLayout::partialMd5($path);
 
         [$author, $title, $year, $ext] = Parser::filename($filename);
         $meta = Parser::epubMeta($path, $filename);
@@ -53,19 +51,42 @@ final class BookIngest
             $model->addTime = time() * 1000;
             $model->update_at = time() * 1000;
             $model->filename = $filename;
+            $model->hash = $hash;
             $model->series = $series;
             $model->bookName = $title;
             $model->author = $author ?? '';
-            $model->downloadUrl = $manager->downloadUrlFor($filename);
-            $coverPath = Parser::cover($path, $model);
-            if (!empty($coverPath)) {
-                CoverManager::getInstance()->uploadCover($coverPath, $model->filename);
-            }
+            $model->metaHash = ReadestLayout::metaHashForBook($model, $meta);
+            $model->downloadUrl = $manager->downloadUrlFor($filename, $hash);
+            // 先入库再上传：路径解析需要 hash，封面 sidecar 也要按 hash 定位。
             $id = (int)$dao->insertModel($model);
             $payload = ['id' => $id];
             EventManager::trigger('book.uploaded', $payload);
         } else {
             $id = (int)($model->id ?? 0);
+            // 同一份文件保留远端已确认的 metaHash；文件变了才按元数据重算。
+            $metaHash = $model->hash === $hash && $model->metaHash !== ''
+                ? $model->metaHash
+                : ReadestLayout::metaHashForBook($model, $meta);
+            if ($model->hash !== $hash || $model->metaHash !== $metaHash) {
+                $model->hash = $hash;
+                $model->metaHash = $metaHash;
+                $model->downloadUrl = $manager->downloadUrlFor($filename, $hash);
+                $dao->updateModel($model);
+            }
+        }
+
+        if (!$manager->uploadBook($path, $filename)) {
+            if ($isNew && $id > 0) {
+                $dao->deleteById($id);
+            }
+            return ['ok' => false, 'msg' => '后台上传失败'];
+        }
+
+        if ($isNew) {
+            $coverPath = Parser::cover($path, $model);
+            if (!empty($coverPath)) {
+                CoverManager::getInstance()->uploadCover($coverPath, $model->filename);
+            }
         }
 
         $dao->syncBooks();

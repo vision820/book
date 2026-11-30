@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace app\utils\BookManager;
 
+use app\utils\ReadestLayout;
 use nova\framework\core\File;
 
 /**
- * 静读天下注解 sidecar：`.Moon+/Cache/<basename>.an`
- * 与 ProgressManager 同目录布局；本类只负责下载/列举/改名/删除，不解析内容。
+ * Readest 注解不在独立 sidecar 里，而是随进度写在 <hash>/config.json 的
+ * booknotes 字段。本类保留原接口名，改为下载/列举 config.json。
  */
 class AnnotationManager extends BaseManager
 {
@@ -22,80 +23,59 @@ class AnnotationManager extends BaseManager
     }
 
     /**
-     * 列出远端 Cache 下所有 .an → mtime(秒)。
-     * key 为 sidecar basename（去掉 .an）。
-     * null = 目录不可达。
+     * 列出所有书的 config.json mtime（秒）。key 为 Readest hash。
      *
      * @return array<string,int>|null
      */
     public function listRemoteAnnotations(): ?array
     {
-        $dir = $this->moon . '/Cache';
-        if (!$this->ensureRemoteDir($dir)) {
-            return null;
-        }
         try {
-            $files = $this->client->listDir($dir);
+            $dirs = $this->client->listDir(ReadestLayout::booksDir());
         } catch (\Throwable $e) {
             return null;
         }
-
         $map = [];
-        foreach ($files as $f) {
-            if (!empty($f['is_dir'])) {
+        foreach ($dirs as $dir) {
+            $hash = (string)($dir['name'] ?? '');
+            if (empty($dir['is_dir']) || preg_match('/^[0-9a-f]{32}$/', $hash) !== 1) {
                 continue;
             }
-            $name = $f['name'] ?? '';
-            if ($name === '' || !str_ends_with(strtolower($name), '.an')) {
+            try {
+                $info = $this->client->getResourceInfo(ReadestLayout::configJson($hash));
+            } catch (\Throwable $e) {
                 continue;
             }
-            $key = substr($name, 0, -3);
-            $map[$key] = (int)($f['mtime'] ?? 0);
+            $mtime = (int)($info['mtime'] ?? 0);
+            if ($mtime > 0) {
+                $map[$hash] = $mtime;
+            }
         }
         return $map;
     }
 
-    /** 下载 .an 二进制；失败返回空串。 */
+    /** 下载 config.json 原文。 */
     public function getAnnotationBytes(string $filename): string
     {
-        $key = $this->sidecarKey($filename);
-        if ($key === '') {
+        $hash = $this->sidecarKey($filename);
+        if ($hash === '') {
             return '';
         }
-
-        $remotePath = $this->moon . '/Cache/' . $key . '.an';
-        $localPath = $this->localDir . md5($key) . '.an';
-
-        if ($this->client->download($remotePath, $localPath)) {
+        $localPath = $this->localDir . $hash . '.json';
+        if ($this->client->download(ReadestLayout::configJson($hash), $localPath)) {
             $bytes = @file_get_contents($localPath);
             return is_string($bytes) ? $bytes : '';
         }
         return '';
     }
 
+    /** Readest 按 hash 定位，改名不需要移动任何文件。 */
     public function moveAnnotation(string $from, string $to, bool $overwrite = false): bool
     {
-        $srcKey = $this->sidecarKey($from);
-        $dstKey = $this->sidecarKey($to);
-        if ($srcKey === '' || $dstKey === '' || $srcKey === $dstKey) {
-            return true;
-        }
-        $src = $this->moon . '/Cache/' . $srcKey . '.an';
-        $dst = $this->moon . '/Cache/' . $dstKey . '.an';
-        return $this->client->move($src, $dst, $overwrite);
+        return true;
     }
 
+    /** 注解随 config.json 一起管理，不单独删除。 */
     public function deleteAnnotation(string $filename): void
     {
-        $key = $this->sidecarKey($filename);
-        if ($key === '') {
-            return;
-        }
-        $remotePath = $this->moon . '/Cache/' . $key . '.an';
-        try {
-            $this->client->delete($remotePath);
-        } catch (\RuntimeException $exception) {
-            // 远端没有 sidecar 时静默
-        }
     }
 }

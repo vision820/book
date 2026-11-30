@@ -1,8 +1,21 @@
 # WebDAV 配置说明
 
-本系统与静读天下共用同一套 WebDAV。选一种方式拿到「地址 / 账号 / 密码」，**App 端和本系统必须填完全相同的三项**。
+本系统与 **Readest** 共用同一套 WebDAV。选一种方式拿到「地址 / 账号 / 密码」，然后让 Readest 与本系统使用**完全相同的服务器地址和凭据**。
 
-同步目录保持默认：`Apps/Books/`（不要改）。
+Readest 的远端路径填它自己的根目录即可（默认 `/`）。本系统会在该目录下维护：
+
+```
+<远端路径>/
+  Readest/
+    library.json                 共享书架索引
+    books/
+      <bookHash>/
+        <原书名>.<格式>          书籍文件
+        cover.png                封面
+        config.json              阅读进度 / 笔记
+```
+
+这里的 `books` 是小写，目录名 `<bookHash>` 是 Readest 计算出的 partial MD5。不要手动改成旧版静读天下的 `Apps/Books/` 布局。
 
 ---
 
@@ -60,7 +73,7 @@
 
 适合本地试验、或手机与电脑同一局域网。用 [rclone](https://rclone.org/) 一条命令把本地目录暴露成 WebDAV，不必装 Nextcloud。
 
-> 手机上的静读天下要连到这台电脑：地址必须填**局域网 IP**（如 `http://192.168.1.8:8080/`），不能填 `127.0.0.1`。本系统若跑在同一台电脑，可用 `http://127.0.0.1:8080/`；若跑在别的机器，同样填这台电脑的局域网 IP。
+> 手机上的 Readest 要连到这台电脑：地址必须填**局域网 IP**（如 `http://192.168.1.8:8080/`），不能填 `127.0.0.1`。本系统若跑在同一台电脑，可用 `http://127.0.0.1:8080/`；若跑在别的机器，同样填这台电脑的局域网 IP。
 
 ### 共同步骤
 
@@ -76,16 +89,16 @@ curl -u "book:bookpass" http://127.0.0.1:8080/
 
 返回目录列表或 `200` 即通。
 
-4. 静读天下 / 本系统填写：
+4. Readest / 本系统填写：
 
 ```
 服务器地址 : http://<电脑局域网IP>:8080/
 用户名     : book
 密码       : bookpass
-同步文件夹 : Apps/Books/
+远端路径   : /
 ```
 
-首次在 App 里「立即同步」后，根目录下会出现 `Apps/Books/`。
+首次同步后，WebDAV 根目录下会出现 `Readest/`，其下有 `library.json` 和 `books/`。
 
 ### Windows
 
@@ -133,22 +146,43 @@ ifconfig | grep "inet "
 
 ---
 
-## 三、填进本系统
+## 三、填进 Readest 与本系统
 
-安装向导或侧栏 **WebDAV 配置** 中，与静读天下填**同一套**：
+### Readest
+
+在 Readest 的文件同步 / WebDAV 设置中填写：
 
 | 字段 | 说明 |
 | --- | --- |
-| 主机域 / 地址 | 含协议与路径，如 `https://dav.jianguoyun.com/dav/` |
-| 账户 | 与 App 一致 |
-| 密码 | 与 App 一致（坚果云用应用密码） |
+| 服务器地址 | 含协议与路径，如 `https://dav.jianguoyun.com/dav/` |
+| 用户名 | 与本系统一致 |
+| 密码 | 与本系统一致（坚果云用应用密码） |
+| 远端路径 | 建议 `/`；若填了其它目录，本系统的「远端路径」也要填同一个 |
 
-改完后可点「测试连接」。确认 WebDAV 上已有 `Apps/Books/` 后，在书库页点「同步」或等整点自动同步。
+### 本系统
+
+安装向导或侧栏 **WebDAV 配置** 中填写同一套地址和凭据：
+
+| 字段 | 说明 |
+| --- | --- |
+| 主机域 / 地址 | 与 Readest 服务器地址完全一致 |
+| 账户 | 与 Readest 一致 |
+| 密码 | 与 Readest 一致 |
+| 远端路径 | 与 Readest「远端路径」一致，留空为 `/`；系统自动在其下创建 `Readest/books/` |
+| 旧书库路径（可选） | 仅从静读天下 WebDAV 迁移旧书时填写，一般留空 |
+
+改完后可点「测试连接」。在书库页点「同步」或等整点自动同步，本系统会读取 `Readest/library.json` 与各 `<hash>/config.json`。
 
 验证凭据（把地址和账号换成你的）：
 
 ```bash
-curl -u "邮箱或用户名:密码" https://dav.jianguoyun.com/dav/Apps/Books/
+curl -u "邮箱或用户名:密码" https://dav.jianguoyun.com/dav/Readest/library.json
+```
+
+若刚部署还没有 `library.json`，验证根目录即可：
+
+```bash
+curl -u "邮箱或用户名:密码" https://dav.jianguoyun.com/dav/
 ```
 
 ---
@@ -157,7 +191,8 @@ curl -u "邮箱或用户名:密码" https://dav.jianguoyun.com/dav/Apps/Books/
 
 | 现象 | 先查 |
 | --- | --- |
-| 同步后没有书 | App 是否已成功同步；WebDAV 上有无 `Apps/Books/` |
+| 同步后没有书 | 远端是否有 `Readest/library.json` 或 `Readest/books/<hash>/<书名>.<格式>`；两边远端路径是否一致 |
 | 401 / 认证失败 | 坚果云是否误用登录密码；账号是否邮箱 |
 | 连不上本机 WebDAV | 是否填了局域网 IP；防火墙；rclone 是否在跑 |
-| App 与 Web 数据不一致 | 两边地址/账号/密码是否一字不差 |
+| 进度不更新 | `Readest/books/<hash>/config.json` 是否存在；两边是否指向同一个 WebDAV 根 |
+| 两端数据不一致 | 两边地址 / 远端路径 / 账号 / 密码是否一字不差 |
