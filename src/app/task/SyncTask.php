@@ -122,6 +122,11 @@ class SyncTask extends TaskerAbstract
                 if (isset($fileSet[$filename])) {
                     continue;
                 }
+                // Readest 的书文件在 Readest 数据目录（<hash>/），不在 Moon 书库文件列表里。
+                // 若不豁免，每日 Readest 导入的书会被当成「远端已删除」清掉，形成拉锯。
+                if ($book->deviceId === 'readest') {
+                    continue;
+                }
                 TaskLogger::log('删除本地（远端已移除）：' . $filename);
                 $this->deleteLocal($book);
                 unset($localMap[$filename]);
@@ -233,6 +238,49 @@ class SyncTask extends TaskerAbstract
         TaskLogger::log('同步静读天下注解(.an)…');
         $anSynced = $this->syncMoonAnnotations($localMap);
         TaskLogger::log(sprintf('注解：更新 %d 本（含清空）', $anSynced));
+
+        // 7c. Readest WebDAV 双向同步（best-effort）：先导入（书架/进度/划线），
+        // 再导出（Kindle 进度/划线/统计 → Readest）。
+        try {
+            $imported = \app\utils\ReadestSyncAdapter::import(false);
+            if ($imported['books'] > 0 || $imported['progress'] > 0 || $imported['annotations'] > 0) {
+                TaskLogger::log(sprintf(
+                    '导入 Readest：书 %d、进度 %d、划线 %d',
+                    $imported['books'],
+                    $imported['progress'],
+                    $imported['annotations']
+                ));
+            }
+            foreach ($imported['errors'] as $err) {
+                TaskLogger::log('Readest 导入警告：' . $err);
+            }
+        } catch (Throwable $e) {
+            TaskLogger::log('Readest 导入失败：' . $e->getMessage());
+        }
+        try {
+            $export = \app\utils\ReadestSyncAdapter::exportMoonData();
+            if ($export['progress'] > 0 || $export['annotations'] > 0 || $export['stats'] > 0) {
+                TaskLogger::log(sprintf(
+                    '导出到 Readest：进度 %d、划线 %d、事件 %d',
+                    $export['progress'],
+                    $export['annotations'],
+                    $export['stats']
+                ));
+            }
+            foreach ($export['errors'] as $err) {
+                TaskLogger::log('Readest 导出警告：' . $err);
+            }
+        } catch (Throwable $e) {
+            TaskLogger::log('Readest 导出失败：' . $e->getMessage());
+        }
+        try {
+            $statsImported = \app\utils\ReadestSyncAdapter::importReadestStats();
+            if ($statsImported > 0) {
+                TaskLogger::log("导入 Readest 设备阅读事件 {$statsImported} 条");
+            }
+        } catch (Throwable $e) {
+            TaskLogger::log('Readest 统计导入失败：' . $e->getMessage());
+        }
 
         // 7.5 一次性：存量微信读书封面 s_ 缩略图升级为 t9_ 高清，并标记重新补传。
         $this->upgradeWereadCovers($localMap, $cache);
